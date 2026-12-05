@@ -1,0 +1,20 @@
+name: TWRP‑11 GPD XD Plus android‑11 branch
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs‑on: ubuntu‑latest
+    env:
+      DT_URL: https://github.com/Keyaku/android_device_gpd_xdplus_recovery.git
+      DT_BRANCH: android‑11
+      CODENAME: xdplus
+      MANIFEST_BRANCH: twrp‑11
+      # 重要：使用AOSP manifest，不是omni
+      MANIFEST_URL: https://github.com/minimal‑manifest‑twrp/platform_manifest_twrp_aosp.git
+      BUILD_TARGET: recoveryimage
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Build Script
+        run: |
+          bash build.sh
