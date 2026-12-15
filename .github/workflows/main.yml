@@ -1,0 +1,62 @@
+name: Build TWRP XDPlus
+on:
+  workflow_dispatch:
+  push:
+    branches: [ android-11 ]
+
+env:
+  MANIFEST_URL: https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git
+  MANIFEST_BRANCH: twrp-11
+  DEVICE_TREE_URL: https://github.com/gpd-xdplus/android_device_gpd_xdplus_recovery.git
+  DEVICE_TREE_BRANCH: android-11
+  DEVICE_PATH: device/gpd/xdplus
+  DEVICE: xdplus
+  LUNCH: twrp_xdplus-eng
+  TARGET: recoveryimage
+  ALLOW_MISSING_DEPENDENCIES: "true"
+
+jobs:
+  build:
+    runs-on: ubuntu-20.04
+    steps:
+      - name: Maximize workspace
+        uses: actions/checkout@v4
+        with:
+          path: repo
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y git-core gnupg flex bison gperf zip curl zlib1g-dev gcc-multilib g++-multilib libc6-dev-i386 lib32ncurses5-dev libx11-dev lib32z-dev ccache libgl1-mesa-dev libxml2-utils xsltproc unzip rsync build-essential bc lz4 python3
+          curl https://storage.googleapis.com/git-repo-downloads/repo > ~/.local/bin/repo
+          chmod a+x ~/.local/bin/repo
+
+      - name: Increase swap
+        run: |
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+
+      - name: Repo init & sync
+        run: |
+          mkdir -p ~/twrp
+          cd ~/twrp
+          repo init --depth=1 -u ${{ env.MANIFEST_URL }} -b ${{ env.MANIFEST_BRANCH }} -g default,-mips,-darwin,-notdefault
+          git clone -b ${{ env.DEVICE_TREE_BRANCH }} ${{ env.DEVICE_TREE_URL }} ${{ env.DEVICE_PATH }}
+          repo sync -c -j4(nproc) --force-sync --no-clone-bundle --no-tags
+
+      - name: Build TWRP
+        run: |
+          cd ~/twrp
+          export ALLOW_MISSING_DEPENDENCIES=true
+          source build/envsetup.sh
+          lunch ${{ env.LUNCH }}
+          mka ${{ env.TARGET }}
+
+      - name: Upload recovery.img
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-xdplus
+          path: ~/twrp/out/target/product/${{ env.DEVICE }}/recovery.img
